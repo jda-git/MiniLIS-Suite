@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MiniLIS.Application.Interfaces;
 using MiniLIS.Domain.Entities;
 using MiniLIS.Domain.Identity;
@@ -186,6 +186,11 @@ namespace MiniLIS.Infrastructure.Services
             // síncrono -- no se puede await dentro del lambda de page.Content().
             var previousStudies = await GetSelectedPreviousStudiesAsync(fullReport);
 
+            // Igual que lo anterior: la declaracion de acreditacion lee ajustes, asi que se
+            // resuelve aqui. Se calcula sobre los MISMOS tubos que se van a imprimir.
+            var declaracion = await DeclaracionAsync(
+                BuildTubosEmpleados(fullReport.Sample, notaPanelManual).Select(t => t.Acreditado));
+
             var doc = Document.Create(container =>
             {
                 container.Page(page =>
@@ -339,11 +344,17 @@ namespace MiniLIS.Infrastructure.Services
                                 // Cada tubo en su fila, con la nota de alcance de acreditación a la
                                 // derecha. Se pinta desde los datos y no desde PanelsUsedText para que
                                 // la declaración de alcance no dependa de un campo de texto editable.
-                                foreach (var (descripcion, nota) in tubosEmpleados)
+                                foreach (var (descripcion, nota, acreditado) in tubosEmpleados)
                                 {
+                                    // El simbolo va con el MISMO formato que el texto al que
+                                    // acompaña, como exige el §9.1.a: misma fuente y cuerpo que
+                                    // la linea del tubo, no en pequeño ni en gris.
+                                    var marcado = declaracion.MarcarTubosNoAcreditados && !acreditado
+                                        ? descripcion + " " + Acreditacion.Simbolo
+                                        : descripcion;
                                     col.Item().PaddingBottom(1).Row(fila =>
                                     {
-                                        fila.RelativeItem(3).Text(descripcion).FontSize(9).FontFamily(monoFont).LineHeight(1.1f);
+                                        fila.RelativeItem(3).Text(marcado).FontSize(9).FontFamily(monoFont).LineHeight(1.1f);
                                         fila.RelativeItem(2).AlignRight().Text(nota).FontSize(8).FontColor(Colors.Grey.Darken1).LineHeight(1.1f);
                                     });
                                 }
@@ -416,7 +427,16 @@ namespace MiniLIS.Infrastructure.Services
                             col.Item().PaddingBottom(5).Text("CONCLUSIÓN").FontSize(11).FontColor(titleColor);
 
                             if (!string.IsNullOrWhiteSpace(fullReport.Conclusions))
-                                col.Item().Text(fullReport.Conclusions).FontSize(9).FontFamily(monoFont).LineHeight(1.1f);
+                            {
+                                // La interpretacion solo esta amparada si lo esta todo lo
+                                // empleado; si no, se marca como el resto (§9.1.d). Se marca el
+                                // texto y no el titulo del apartado porque bajo ese mismo
+                                // titulo va la cuantificacion, que es un resultado analitico.
+                                var conclusion = declaracion.MarcarConclusion
+                                    ? fullReport.Conclusions!.TrimEnd() + " " + Acreditacion.Simbolo
+                                    : fullReport.Conclusions;
+                                col.Item().Text(conclusion).FontSize(9).FontFamily(monoFont).LineHeight(1.1f);
+                            }
 
                             // Calidad de la muestra: una frase por línea, tal y como se marcaron.
                             foreach (var limitacion in limitaciones)
@@ -582,12 +602,44 @@ namespace MiniLIS.Infrastructure.Services
                             }
                         });
                         
-                        r.RelativeItem().AlignRight().Text(x =>
+                        // Sin AlignRight en la columna: encogeria al ancho del texto y dejaria
+                        // el numero de pagina descolocado. La alineacion se pone por elemento.
+                        r.RelativeItem().Column(der =>
                         {
-                            x.Span("Página ").FontSize(8).FontColor(Colors.Grey.Medium);
-                            x.CurrentPageNumber().FontSize(8).FontColor(Colors.Grey.Medium);
-                            x.Span(" / ").FontSize(8).FontColor(Colors.Grey.Medium);
-                            x.TotalPages().FontSize(8).FontColor(Colors.Grey.Medium);
+                            // --- ACREDITACION ENAC (CEA-ENAC-01 Rev. 32) ---
+                            // §6.2.c: al menos en la primera pagina -> ShowOnce. Abajo y en la
+                            // posicion mas alejada posible de la firma, que ocupa la columna
+                            // izquierda de este mismo pie (§6.2.c.ii).
+                            //
+                            // Cuerpo 10, el del documento, NO el 8 del resto del pie: el §10.2
+                            // exige la frase "en el mismo tamaño de letra que el usado en el
+                            // cuerpo del documento" y el §9.1.a lo mismo para la leyenda.
+                            //
+                            // Referencia y leyenda van juntas a proposito: la NOTA IMPORTANTE
+                            // del §9.1.d pide que se perciban "de un unico golpe de vista".
+                            if (!declaracion.EstaVacia)
+                            {
+                                der.Item().ShowOnce().PaddingBottom(6).Column(enac =>
+                                {
+                                    if (declaracion.HayReferencia)
+                                    {
+                                        // §6.2.a: el titular, tal cual figura en el certificado.
+                                        enac.Item().Text($"Informe emitido por: {declaracion.Titular}").FontSize(10);
+                                        enac.Item().Text(declaracion.Referencia).FontSize(10);
+                                    }
+                                    if (declaracion.Leyenda.Length > 0)
+                                        enac.Item().PaddingTop(declaracion.HayReferencia ? 3 : 0)
+                                            .Text(declaracion.Leyenda).FontSize(10);
+                                });
+                            }
+
+                            der.Item().AlignRight().Text(x =>
+                            {
+                                x.Span("Página ").FontSize(8).FontColor(Colors.Grey.Medium);
+                                x.CurrentPageNumber().FontSize(8).FontColor(Colors.Grey.Medium);
+                                x.Span(" / ").FontSize(8).FontColor(Colors.Grey.Medium);
+                                x.TotalPages().FontSize(8).FontColor(Colors.Grey.Medium);
+                            });
                         });
                     });
                 });
@@ -622,6 +674,10 @@ namespace MiniLIS.Infrastructure.Services
 
             await ResolveAnalyticalLimitationsAsync(fullReport);
             var notaPanelManualOdt = await CustomPanelScopeNoteAsync();
+            // Misma declaracion que el PDF y calculada igual: el ODT acaba impreso y entregado,
+            // asi que esta sujeto a las mismas reglas.
+            var declaracionOdt = await DeclaracionAsync(
+                BuildTubosEmpleados(fullReport.Sample, notaPanelManualOdt).Select(t => t.Acreditado));
 
             var logoBase64 = await _masterService.GetSettingAsync("Header:LogoBase64");
             var logoAlignment = await _masterService.GetSettingAsync("Header:LogoAlignment") ?? "Left";
@@ -691,14 +747,14 @@ namespace MiniLIS.Infrastructure.Services
                 var contentEntry = archive.CreateEntry("content.xml");
                 using (var writer = new StreamWriter(contentEntry.Open()))
                 {
-                    writer.Write(GenerateOdtContentXml(fullReport, hasLogo, headerLine1, headerLine2, logoAlignment, previousStudies, notaPanelManualOdt));
+                    writer.Write(GenerateOdtContentXml(fullReport, hasLogo, headerLine1, headerLine2, logoAlignment, previousStudies, notaPanelManualOdt, declaracionOdt));
                 }
             }
 
             return ms.ToArray();
         }
 
-        private string GenerateOdtContentXml(SampleReport report, bool hasLogo, string header1, string header2, string logoAlignment, List<PatientStudyHistoryItem> previousStudies, string notaPanelManual)
+        private string GenerateOdtContentXml(SampleReport report, bool hasLogo, string header1, string header2, string logoAlignment, List<PatientStudyHistoryItem> previousStudies, string notaPanelManual, DeclaracionAcreditacion declaracion)
         {
             var sb = new StringBuilder();
             sb.Append(@"<?xml version=""1.0"" encoding=""UTF-8""?>");
@@ -828,11 +884,15 @@ namespace MiniLIS.Infrastructure.Services
                     // columnas dentro de un párrafo monoespaciado, así que la nota va tras un
                     // separador en vez de alineada a la derecha como en el PDF; el dato es el
                     // mismo y el documento sigue siendo editable, que es para lo que se usa.
-                    foreach (var (descripcion, nota) in tubosEmpleados)
+                    foreach (var (descripcion, nota, acreditado) in tubosEmpleados)
                     {
+                        // Mismo parrafo y mismo cuerpo que la linea que acompaña (§9.1.a).
+                        var marcado = declaracion.MarcarTubosNoAcreditados && !acreditado
+                            ? descripcion + " " + Acreditacion.Simbolo
+                            : descripcion;
                         var linea = string.IsNullOrWhiteSpace(nota)
-                            ? EncodeForOdt(descripcion)
-                            : $"{EncodeForOdt(descripcion)}   —   {EncodeForOdt(nota)}";
+                            ? EncodeForOdt(marcado)
+                            : $"{EncodeForOdt(marcado)}   —   {EncodeForOdt(nota)}";
                         sb.Append($@"<text:p text:style-name=""MonoText"">{linea}</text:p>");
                     }
                 }
@@ -891,7 +951,12 @@ namespace MiniLIS.Infrastructure.Services
             {
                 sb.Append($@"<text:p text:style-name=""SectionBlue"">CONCLUSIÓN</text:p>");
                 if (!string.IsNullOrWhiteSpace(report.Conclusions))
-                    sb.Append($@"<text:p text:style-name=""MonoText"">{EncodeForOdt(report.Conclusions)}</text:p>");
+                {
+                    var conclusion = declaracion.MarcarConclusion
+                        ? report.Conclusions!.TrimEnd() + " " + Acreditacion.Simbolo
+                        : report.Conclusions;
+                    sb.Append($@"<text:p text:style-name=""MonoText"">{EncodeForOdt(conclusion)}</text:p>");
+                }
                 foreach (var limitacion in limitacionesOdt)
                     sb.Append($@"<text:p text:style-name=""MonoText"">{EncodeForOdt(limitacion)}</text:p>");
                 if (cuantificacionOdt != null)
@@ -962,6 +1027,25 @@ namespace MiniLIS.Infrastructure.Services
 
                 var saveDate = _localTimeService.ToLocal(report.UpdatedAtUtc ?? report.CreatedAtUtc);
                 sb.Append($@"<text:p text:style-name=""SmallValue"">Fecha de informe: {saveDate:dd-MM-yyyy, HH:mm}</text:p>");
+            }
+
+            // --- ACREDITACION ENAC (CEA-ENAC-01 Rev. 32) ---
+            // Al final del cuerpo del informe, que en un ODT (texto corrido, sin pie de pagina
+            // repetido) es "la parte inferior del documento" del §6.2.c. Va antes de ESTUDIOS
+            // PREVIOS porque ese anexo arranca en hoja nueva y no forma parte del informe.
+            //
+            // Estilo EnacText, cuerpo 10: el §10.2 exige el mismo tamaño que el cuerpo del
+            // documento, de modo que no puede ir en SmallValue como el resto del pie.
+            if (!declaracion.EstaVacia)
+            {
+                sb.Append("<text:p text:style-name=\"Separator\" />");
+                if (declaracion.HayReferencia)
+                {
+                    sb.Append($@"<text:p text:style-name=""EnacText"">{EncodeForOdt($"Informe emitido por: {declaracion.Titular}")}</text:p>");
+                    sb.Append($@"<text:p text:style-name=""EnacText"">{EncodeForOdt(declaracion.Referencia)}</text:p>");
+                }
+                if (declaracion.Leyenda.Length > 0)
+                    sb.Append($@"<text:p text:style-name=""EnacText"">{EncodeForOdt(declaracion.Leyenda)}</text:p>");
             }
 
             // ESTUDIOS PREVIOS (F-9): tras conclusión y firmas -- en ODT (sin concepto de
@@ -1061,6 +1145,13 @@ namespace MiniLIS.Infrastructure.Services
     <style:style style:name=""GreySmall"" style:family=""paragraph"">
       <style:paragraph-properties fo:margin-top=""0cm"" fo:margin-bottom=""0.4cm""/>
       <style:text-properties fo:font-size=""8pt"" fo:color=""#64748b""/>
+    </style:style>
+    <!-- Acreditacion ENAC. Cuerpo 10 y color normal a proposito: el §10.2 de CEA-ENAC-01
+         exige la frase en el mismo tamaño de letra que el usado en el cuerpo del documento,
+         asi que NO puede usar GreySmall ni SmallValue como el resto del pie. -->
+    <style:style style:name=""EnacText"" style:family=""paragraph"">
+      <style:paragraph-properties fo:margin-top=""0cm"" fo:margin-bottom=""0cm""/>
+      <style:text-properties fo:font-size=""10pt"" fo:color=""#1e293b""/>
     </style:style>
     <style:style style:name=""MonoText"" style:family=""paragraph"">
       <style:paragraph-properties fo:margin-left=""0.5cm""/>
@@ -1463,6 +1554,28 @@ namespace MiniLIS.Infrastructure.Services
                 ? report.PanelVersionsText!
                 : ComputePanelVersionsText(report.Sample);
 
+        // --- Acreditacion ENAC (v4.12, CEA-ENAC-01 Rev. 32) ---------------------------
+        /// <summary>Nº de expediente de acreditacion. Sin el no se imprime referencia alguna.</summary>
+        public const string EnacNumberKey = "Enac:AccreditationNumber";
+
+        /// <summary>Titular literal del certificado de acreditacion (§6.2.a): debe coincidir
+        /// exactamente con el que figura en el certificado, que puede no ser el rotulo del
+        /// encabezado.</summary>
+        public const string EnacHolderKey = "Enac:Holder";
+
+        /// <summary>Acreditacion suspendida (§6.3.c): retira la referencia y advierte.</summary>
+        public const string EnacSuspendedKey = "Enac:Suspended";
+
+        /// <summary>Qué declara este informe sobre la acreditacion. Se resuelve desde los tubos
+        /// realmente impresos, nunca desde texto configurable.</summary>
+        private async Task<DeclaracionAcreditacion> DeclaracionAsync(IEnumerable<bool> tubosAcreditados)
+            => Acreditacion.Para(
+                await _masterService.GetSettingAsync(EnacNumberKey),
+                await _masterService.GetSettingAsync(EnacHolderKey),
+                string.Equals(await _masterService.GetSettingAsync(EnacSuspendedKey), "true",
+                              StringComparison.OrdinalIgnoreCase),
+                tubosAcreditados);
+
         /// <summary>Clave del ajuste con la frase que acompaña a los tubos de un panel escrito
         /// a mano. Configurable porque la redacción exacta la fija el laboratorio.</summary>
         public const string CustomPanelScopeNoteKey = "Report:CustomPanelScopeNote";
@@ -1478,9 +1591,9 @@ namespace MiniLIS.Infrastructure.Services
             return string.IsNullOrWhiteSpace(nota) ? DefaultCustomPanelScopeNote : nota;
         }
 
-        private static List<(string Descripcion, string Nota)> BuildTubosEmpleados(Sample? sample, string? notaPanelManual = null)
+        private static List<(string Descripcion, string Nota, bool Acreditado)> BuildTubosEmpleados(Sample? sample, string? notaPanelManual = null)
         {
-            var filas = new List<(string, string)>();
+            var filas = new List<(string, string, bool)>();
             if (sample?.Panels == null) return filas;
 
             foreach (var sp in sample.Panels.Where(x => !x.IsVoided).OrderBy(x => x.Id))
@@ -1502,7 +1615,11 @@ namespace MiniLIS.Infrastructure.Services
                     var nota = sp.PanelVersionId == null
                         ? (notaPanelManual ?? DefaultCustomPanelScopeNote)
                         : definicion?.Notes ?? "";
-                    filas.Add(($"{nombrePanel} — T{tubo.TubeNumber}: {tubo.MarkerList}", nota.Trim()));
+                    // Un panel escrito a mano nunca esta acreditado, y un tubo cuya definicion
+                    // no se puede resolver tampoco se afirma que lo este: ante la duda, no
+                    // acreditado. Sobredeclarar es lo que el §11 de CEA-ENAC-01 castiga.
+                    var acreditado = sp.PanelVersionId != null && definicion?.IsAccredited == true;
+                    filas.Add(($"{nombrePanel} — T{tubo.TubeNumber}: {tubo.MarkerList}", nota.Trim(), acreditado));
                 }
             }
             return filas;

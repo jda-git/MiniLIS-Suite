@@ -30,6 +30,76 @@ entre despliegues de una misma versión.
 
 ---
 
+## v4.12.0
+
+Versión **MENOR**: el informe declara la acreditación de ENAC conforme a **CEA-ENAC-01 Rev. 32**.
+
+> **Altera el informe emitido.** Una vez configurado el expediente, los informes llevan la
+> referencia a la condición de acreditado y, cuando procede, marcas y leyenda. Requiere
+> validación documentada antes de usarlo en producción (ISO 15189, cl. 7.6). **Hasta que no se
+> configuren el nº de expediente y el titular, el informe no cambia en absoluto.**
+
+### Lo que se configura
+
+*Configuración → Informe* gana un apartado **Acreditación ENAC** con el **nº de expediente**, el
+**titular literal** del certificado y un interruptor de **acreditación suspendida**. Muestra
+además una previsualización de lo que va a salir impreso.
+
+*Paneles → versión* gana una columna **Acreditado**: un interruptor por tubo.
+
+### Por qué un interruptor y no la nota de siempre
+
+Hasta ahora el alcance se declaraba escribiéndolo en la nota de texto libre del tubo
+(«Acreditado Iso 15189», «Prueba fuera del alcance…»). Esa nota sigue estando, como comentario,
+pero ya no declara nada.
+
+El §11 de CEA-ENAC-01 pone en el laboratorio la carga de **demostrar** que la marca solo se usa
+en actividades cubiertas, y una declaración que dependa de cómo esté redactada una nota que
+cualquiera puede editar no es demostrable. Es, además, el mismo error que se corrigió en la
+v4.11.2: un criterio escrito en varios sitios acaba divergiendo.
+
+> **Al actualizar, todos los tubos arrancan como NO acreditados**, incluidos aquellos cuya nota
+> diga «Acreditado». No se deduce del texto a propósito: deducirlo mal declararía acreditado algo
+> que no lo está. Hay que marcarlos uno a uno, y *Configuración* avisa mientras no haya ninguno
+> marcado y cuando la nota y el interruptor se contradicen.
+
+### Qué imprime el informe
+
+| Situación | Referencia | Marcas | Leyenda |
+|---|---|---|---|
+| Sin expediente o sin titular | No | No | — |
+| Acreditación suspendida | No | No | Advertencia del §6.3.c |
+| Ningún tubo acreditado | No (§5.2.a) | No | — |
+| Todos acreditados | Sí | No | — |
+| Mezcla | Sí | Tubos no acreditados **y conclusión** | §9.1.d |
+
+La frase es literal, la del §10.2: *«Laboratorio acreditado por ENAC con acreditación Nº XXX de
+acuerdo a la norma UNE-EN ISO 15189»*, precedida del titular.
+
+**La conclusión se marca cuando hay mezcla**: el §9.1.d cita los *diagnósticos* entre las
+actividades que se señalan si no están cubiertas, y el criterio del laboratorio es que la
+interpretación solo está amparada si todo lo empleado lo está.
+
+**Va al pie de la primera página**, a la derecha, lejos del bloque de firma (§6.2.c), y en
+**cuerpo 10** —el del documento— y no en el 8 del resto del pie, porque el §10.2 exige el mismo
+tamaño que el cuerpo.
+
+**Desaparece sola** en el informe de muestra rechazada y en los estudios con panel escrito a
+mano: no contienen actividad acreditada, y el §5.2.a prohíbe la marca ahí.
+
+### Lo que NO hace
+
+No imprime el **logotipo** de ENAC, solo la referencia textual: el logotipo exige el archivo que
+facilita ENAC y cumplir el §10.1. No decide si un **informe parcial** es un informe o un
+«adelanto de resultados» (§5.2.c), ni si la interpretación entra en el alcance: eso lo fija el
+Anexo Técnico del expediente.
+
+### Traspaso de configuración
+
+El alcance acreditado viaja en el fichero de configuración y entra en la comparación de
+versiones: si no lo hiciera, importar dejaría todos los tubos como no acreditados, o descartaría
+por «idéntica» una versión que solo difiere en el alcance.
+
 ## v4.11.2
 
 Versión **PARCHE**: un único criterio de «muestra rechazada» para todas las pantallas.

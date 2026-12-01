@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLIS.Application.Interfaces;
@@ -63,7 +63,7 @@ namespace MiniLIS.Tests
                 Ordinal = 1, VersionMajor = 1, Status = PanelVersionStatus.Vigente, EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 QmsDocumentRef = new QmsReference { Code = "PNT-HEM-CIT-001" }
             };
-            v1.Tubes.Add(new PanelTube { TubeNumber = 1, MarkerList = "34/117/45", Notes = "Acreditado" });
+            v1.Tubes.Add(new PanelTube { TubeNumber = 1, MarkerList = "34/117/45", Notes = "Acreditado", IsAccredited = true });
             v1.Tubes.Add(new PanelTube { TubeNumber = 2, MarkerList = "13/33/45", IsOptional = true });
             panel.Versions.Add(v1);
             ctx.Panels.Add(panel);
@@ -136,6 +136,64 @@ namespace MiniLIS.Tests
         }
 
         // ── Viaje completo ─────────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task El_alcance_acreditado_de_cada_tubo_viaja_en_el_fichero()
+        {
+            // Si no viajara, importar la configuracion en otra instalacion dejaria todos los
+            // tubos como no acreditados y sus informes perderian la referencia a ENAC sin que
+            // nadie lo hubiera decidido.
+            using var origen = new TestDb();
+            await Seed(origen);
+            var fichero = await Service(origen).ExportAsync();
+
+            using var destino = new TestDb();
+            using (var ctx0 = destino.CreateContext())
+            {
+                ctx0.QualityIndicators.Add(new QualityIndicator { Code = "TAT-TOTAL", Name = "TAT total" });
+                await ctx0.SaveChangesAsync();
+            }
+            await ImportWithBackup(Service(destino), fichero.Content);
+
+            using var ctx = destino.CreateContext();
+            var tubos = await ctx.PanelTubes.OrderBy(t => t.TubeNumber).ToListAsync();
+            tubos.Select(t => t.IsAccredited).Should().Equal(true, false);
+        }
+
+        [Fact]
+        public async Task Un_cambio_de_solo_el_alcance_acreditado_no_se_da_por_identico()
+        {
+            // SameContent decide si la version que llega ya existe aqui; si cree que si,
+            // ApplyVersion la descarta entera. Sin IsAccredited en esa comparacion, traer de
+            // otra instalacion un tubo cuyo alcance ha cambiado se daria por "sin cambios" y
+            // el informe seguiria declarando lo de antes sin que nadie lo notara.
+            //
+            // El destino se siembra igual que el origen --con la version ya VIGENTE-- porque
+            // es la unica forma de que la comparacion sea lo que decide: con un borrador
+            // delante, ApplyVersion rechaza antes por "ya hay una version en preparacion".
+            using var origen = new TestDb();
+            await Seed(origen);
+
+            // El mismo fichero con el tubo 1 ya no acreditado, y nada mas cambiado.
+            var fichero = Rewrite((await Service(origen).ExportAsync()).Content, root =>
+            {
+                var tubo = root["sections"]!["paneles"]!["data"]![0]!["versions"]![0]!["tubes"]![0]!;
+                tubo["isAccredited"] = false;
+            });
+
+            using var destino = new TestDb();
+            await Seed(destino);
+            await ImportWithBackup(Service(destino), fichero);
+
+            using var ctx = destino.CreateContext();
+            var versiones = await ctx.PanelVersions.Include(v => v.Tubes).ToListAsync();
+            versiones.Should().HaveCount(2,
+                "la version del fichero no es la misma que la de aqui, asi que entra como borrador");
+
+            var borrador = versiones.Single(v => v.Status == PanelVersionStatus.Borrador);
+            borrador.Tubes.OrderBy(t => t.TubeNumber).First().IsAccredited.Should().BeFalse(
+                "y entra con el alcance que trae el fichero");
+        }
 
         [Fact]
         public async Task Una_configuracion_exportada_se_reproduce_identica_en_una_instalacion_vacia()

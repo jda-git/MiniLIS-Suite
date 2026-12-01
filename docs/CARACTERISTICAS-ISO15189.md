@@ -350,10 +350,73 @@ el momento de validar de: **equipo y software empleados**, **versiones de panel 
 **limitaciones analíticas marcadas**. Reabrir el informe suelta esas copias y se vuelven a
 congelar en la siguiente validación.
 
-Las notas de alcance de acreditación de los tubos **se leen en vivo**, porque una versión de
-panel publicada es inmutable. La nota de los paneles escritos a mano (sin versión ni
-acreditación) se configura en *Configuración → Ajustes* y también se lee en vivo; en blanco se
-usa el texto de fábrica.
+El **alcance acreditado de cada tubo** y su nota **se leen en vivo**, porque una versión de
+panel publicada es inmutable. Desde la v4.12 quien declara el alcance es el interruptor
+*Acreditado* del tubo, no la nota (ver 6.2bis). La nota de los paneles escritos a mano (sin
+versión ni acreditación) se configura en *Configuración → Ajustes* y también se lee en vivo; en
+blanco se usa el texto de fábrica.
+
+### 6.2bis Declaración de acreditación ENAC (v4.12)
+
+Conforme a **CEA-ENAC-01 Rev. 32** («Criterios para la utilización de la marca ENAC o
+referencia a la condición de acreditado»).
+
+**Qué se configura** (*Configuración → Informe*): el **nº de expediente** y el **titular
+literal** del certificado de acreditación, más un interruptor de **acreditación suspendida**.
+Mientras falte el expediente o el titular, el informe **no menciona a ENAC**: el §5.2.f prohíbe
+la marca en documentos que no identifiquen al titular.
+
+**Qué se configura por tubo** (*Paneles → versión*): un interruptor **Acreditado**. Hasta la
+v4.11 el alcance se escribía en la nota de texto libre del tubo; esa nota sigue existiendo como
+comentario pero **ya no declara nada**. El motivo es el §11: la carga de demostrar que la marca
+solo se usa en actividades cubiertas recae en el laboratorio, y una declaración que dependa de
+cómo esté redactada una nota editable no es demostrable.
+
+> Al actualizar, **todos los tubos arrancan como no acreditados**, incluidos aquellos cuya nota
+> diga «Acreditado». No se deduce del texto a propósito: deducir mal declararía acreditado algo
+> que no lo está, que el §11 considera incumplimiento grave. Hay que marcarlos uno a uno.
+> *Configuración* avisa mientras no haya ninguno marcado, y también cuando la nota y el
+> interruptor se contradicen.
+
+**Qué imprime el informe**, resuelto desde los tubos realmente impresos y no desde ningún texto
+configurable:
+
+| Situación | Referencia a ENAC | Marcas | Leyenda |
+|---|---|---|---|
+| Sin expediente o sin titular | No | No | — |
+| Acreditación suspendida | No (§5.2.i) | No | Advertencia del §6.3.c |
+| Ningún tubo acreditado | **No** (§5.2.a) | No | — |
+| Todos los tubos acreditados | Sí | No | — |
+| Mezcla | Sí | Tubos no acreditados **y conclusión** | §9.1.d |
+
+La frase es la del **§10.2** en su variante con referencia a la norma, literal: *«Laboratorio
+acreditado por ENAC con acreditación Nº XXX de acuerdo a la norma UNE-EN ISO 15189»*. Va
+precedida del titular (*«Informe emitido por: …»*, §6.2.a).
+
+**La conclusión se marca cuando hay mezcla.** El §9.1.d cita literalmente los *diagnósticos*
+entre las actividades que, si no están cubiertas, se señalan. El criterio del laboratorio es que
+la interpretación solo está amparada si **todo** lo empleado lo está.
+
+**Un solo símbolo (`*`) y una sola leyenda** para tubos y conclusión, usando la redacción del
+§9.1.d («actividades»), que abarca ambos. Marcar con dos símbolos y dos leyendas sería más
+literal pero menos legible, y el §9.1.d exige que marca y leyenda se perciban *«de un único
+golpe de vista»*.
+
+**Colocación.** Pie de la **primera página** —el mínimo del §6.2.c—, a la derecha, lo más lejos
+posible del bloque de firma, que ocupa la izquierda (§6.2.c.ii). En **cuerpo 10**, el del
+documento, y no en el 8 del resto del pie: el §10.2 y el §9.1.a exigen el mismo tamaño que el
+cuerpo. En el ODT, que es texto corrido sin pie repetido, va al final del informe y antes del
+anexo de estudios previos.
+
+**Casos en que desaparece sola**, sin que nadie tenga que acordarse: el informe de **muestra
+rechazada** (no contiene análisis) y el estudio con **panel escrito a mano** (nunca acreditado).
+Los dos caen en el §5.2.a.
+
+**Lo que queda fuera de MiniLIS.** El programa imprime la *referencia textual* a la condición de
+acreditado, no el **logotipo** de ENAC: reproducirlo exige el archivo que facilita ENAC y
+cumplir el §10.1 (proporciones, color, tamaño inferior al logotipo del laboratorio). Tampoco
+decide si un **informe parcial** es un informe o un «adelanto de resultados» del §5.2.c, ni si
+la interpretación está dentro del alcance: eso lo fija el Anexo Técnico del expediente.
 
 ### 6.3 Paquete de evidencias para auditoría
 

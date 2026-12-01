@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -36,6 +36,28 @@ namespace MiniLIS.Infrastructure.Services
         }
 
         // ── Consultas ───────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Tubos de las versiones VIGENTES con su estado de acreditacion. Solo las vigentes:
+        /// son las unicas que pueden acabar en un informe nuevo, y arrastrar borradores o
+        /// versiones retiradas inflaria el aviso de Configuracion con tubos que no se usan.
+        /// </summary>
+        public async Task<List<TubeAccreditationRow>> GetAccreditationOverviewAsync()
+        {
+            // DisplayCode es una propiedad calculada sobre Panel.Code: EF no sabe traducirla,
+            // asi que la consulta trae las versiones y la etiqueta se compone aqui.
+            var versiones = await _db.PanelVersions
+                .Include(v => v.Panel)
+                .Include(v => v.Tubes)
+                .Where(v => v.Status == PanelVersionStatus.Vigente)
+                .ToListAsync();
+
+            return versiones
+                .SelectMany(v => v.Tubes.OrderBy(t => t.TubeNumber),
+                            (v, t) => new TubeAccreditationRow(
+                                v.Panel?.Name ?? "", v.DisplayCode, t.TubeNumber, t.IsAccredited, t.Notes))
+                .ToList();
+        }
 
         public async Task<PanelVersion?> GetVigenteVersionAsync(int panelId)
         {
@@ -167,6 +189,10 @@ namespace MiniLIS.Infrastructure.Services
                         draft.Tubes.Add(new PanelTube
                         {
                             TubeNumber = tn++, MarkerList = t.MarkerList, Notes = t.Notes, IsOptional = t.IsOptional,
+                            // Se arrastra al derivar: una version nueva de un panel acreditado
+                            // sigue siendolo salvo que se desmarque a proposito. Perderlo aqui
+                            // retiraria la referencia a ENAC sin que nadie lo decidiera.
+                            IsAccredited = t.IsAccredited,
                             FormulaCode = t.FormulaCode, FormulaRevision = t.FormulaRevision
                         });
                     }
@@ -220,6 +246,7 @@ namespace MiniLIS.Infrastructure.Services
                     MarkerList = (t.MarkerList ?? string.Empty).Trim(),
                     Notes = Clean(t.Notes, 200),
                     IsOptional = t.IsOptional,
+                    IsAccredited = t.IsAccredited,
                     FormulaCode = Clean(t.FormulaCode, 50),
                     FormulaRevision = Clean(t.FormulaRevision, 20)
                 });

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using MiniLIS.Domain.Common;
 
 namespace MiniLIS.Domain.Entities
@@ -21,6 +21,22 @@ namespace MiniLIS.Domain.Entities
 
         [MaxLength(200)]
         public string? Notes { get; set; }
+
+        /// <summary>
+        /// El analisis de este tubo esta dentro del alcance acreditado (v4.12).
+        ///
+        /// <para>Es lo que decide si el informe lleva la referencia a ENAC y que se marca con
+        /// asterisco; <see cref="Notes"/> sigue siendo un comentario libre y ya no declara
+        /// nada. Una declaracion de alcance no puede depender de como este redactada una nota
+        /// que cualquiera puede editar: el §11 de CEA-ENAC-01 pone en el laboratorio la carga
+        /// de demostrar que la marca solo se usa en actividades cubiertas.</para>
+        ///
+        /// <para>Arranca en false para todos los tubos ya definidos, tambien para los que su
+        /// nota diga «Acreditado»: deducirlo del texto podria declarar acreditado lo que no lo
+        /// esta, que el §11 trata como incumplimiento grave. Lo marca el laboratorio tubo a
+        /// tubo, y hasta entonces el informe sale sin referencia a ENAC.</para>
+        /// </summary>
+        public bool IsAccredited { get; set; } = false;
 
         /// <summary>Tubo de ampliación, no siempre necesario para completar el estudio.</summary>
         public bool IsOptional { get; set; } = false;

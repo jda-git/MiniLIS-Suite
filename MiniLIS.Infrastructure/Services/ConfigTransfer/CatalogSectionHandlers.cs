@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -206,6 +206,10 @@ namespace MiniLIS.Infrastructure.Services.ConfigTransfer
         public string MarkerList { get; set; } = "";
         public string? Notes { get; set; }
         public bool IsOptional { get; set; }
+        /// <summary>Dentro del alcance acreditado (v4.12). Se traspasa como un dato mas: si no
+        /// viajara, importar una configuracion dejaria todos los tubos como no acreditados y el
+        /// informe perderia la referencia a ENAC sin que nadie lo tocara.</summary>
+        public bool IsAccredited { get; set; }
         public string? FormulaCode { get; set; }
         public string? FormulaRevision { get; set; }
     }
@@ -334,6 +338,7 @@ namespace MiniLIS.Infrastructure.Services.ConfigTransfer
                             MarkerList = t.MarkerList,
                             Notes = t.Notes,
                             IsOptional = t.IsOptional,
+                            IsAccredited = t.IsAccredited,
                             FormulaCode = t.FormulaCode,
                             FormulaRevision = t.FormulaRevision
                         }).ToList()
@@ -506,6 +511,7 @@ namespace MiniLIS.Infrastructure.Services.ConfigTransfer
                 yield return new PanelTube
                 {
                     TubeNumber = n++, MarkerList = Norm(t.MarkerList), Notes = t.Notes, IsOptional = t.IsOptional,
+                    IsAccredited = t.IsAccredited,
                     FormulaCode = NullIfEmpty(t.FormulaCode), FormulaRevision = NullIfEmpty(t.FormulaRevision)
                 };
         }
@@ -514,8 +520,13 @@ namespace MiniLIS.Infrastructure.Services.ConfigTransfer
         {
             if (Norm(x.QmsDocumentRef?.Code) != Norm(v.QmsDocumentRef)) return false;
             if (Norm(x.MasterSheetRevision) != Norm(v.MasterSheetRevision)) return false;
-            var a = x.Tubes.OrderBy(t => t.TubeNumber).Select(t => (Norm(t.MarkerList), Norm(t.Notes), t.IsOptional, Norm(t.FormulaCode), Norm(t.FormulaRevision)));
-            var b = v.Tubes.OrderBy(t => t.TubeNumber).Select(t => (Norm(t.MarkerList), Norm(t.Notes), t.IsOptional, Norm(t.FormulaCode), Norm(t.FormulaRevision)));
+            // IsAccredited entra en la comparacion: dos versiones que solo difieran en el
+            // alcance acreditado NO son la misma. Sin esto, ApplyVersion las daria por
+            // identicas y descartaria la importacion entera (return false), de modo que un
+            // cambio de alcance traido de otra instalacion no se aplicaria y nadie se
+            // enteraria: el informe seguiria declarando lo de antes.
+            var a = x.Tubes.OrderBy(t => t.TubeNumber).Select(t => (Norm(t.MarkerList), Norm(t.Notes), t.IsOptional, t.IsAccredited, Norm(t.FormulaCode), Norm(t.FormulaRevision)));
+            var b = v.Tubes.OrderBy(t => t.TubeNumber).Select(t => (Norm(t.MarkerList), Norm(t.Notes), t.IsOptional, t.IsAccredited, Norm(t.FormulaCode), Norm(t.FormulaRevision)));
             return a.SequenceEqual(b);
         }
 

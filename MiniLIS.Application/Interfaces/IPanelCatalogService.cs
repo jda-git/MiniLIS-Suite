@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,6 +17,10 @@ namespace MiniLIS.Application.Interfaces
     /// </summary>
     public interface IPanelCatalogService
     {
+        /// <summary>Tubos de las versiones vigentes con su estado de acreditacion, para avisar
+        /// en Configuracion de cuantos hay marcados y de los que contradicen a su nota.</summary>
+        Task<List<TubeAccreditationRow>> GetAccreditationOverviewAsync();
+
         /// <summary>Versión vigente del panel. Antes pone en vigor las aprobadas cuya fecha ya
         /// ha llegado, para que un estudio nuevo reciba siempre la que corresponde.</summary>
         Task<PanelVersion?> GetVigenteVersionAsync(int panelId);
@@ -87,11 +91,18 @@ namespace MiniLIS.Application.Interfaces
         public List<PanelTubeInput> Tubes { get; set; } = new();
     }
 
+    /// <summary>Un tubo vigente con su estado de acreditacion y su nota, para el resumen de
+    /// Configuracion.</summary>
+    public record TubeAccreditationRow(string Panel, string Version, int TubeNumber, bool Acreditado, string? Nota);
+
     public class PanelTubeInput
     {
         public string MarkerList { get; set; } = string.Empty;
         public string? Notes { get; set; }
         public bool IsOptional { get; set; }
+        /// <summary>Dentro del alcance acreditado (v4.12). Lo marca el laboratorio tubo a
+        /// tubo: es lo que decide que declara el informe sobre la acreditacion de ENAC.</summary>
+        public bool IsAccredited { get; set; }
         public string? FormulaCode { get; set; }
         public string? FormulaRevision { get; set; }
     }

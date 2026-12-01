@@ -1,4 +1,4 @@
-@page "/configuracion"
+﻿@page "/configuracion"
 @using MiniLIS.Application.Interfaces
 @using MiniLIS.Domain.Entities
 @using Microsoft.AspNetCore.Authorization
@@ -1295,6 +1295,88 @@
                             <input type="text" class="field-input" @bind="headerLine2" placeholder="Ej: Calle Médica 123, Madrid" />
                         </div>
                     </div>
+
+                    <div class="settings-divider"></div>
+
+                    @* Acreditacion ENAC (CEA-ENAC-01 Rev. 32). Mientras falte el numero de
+                       expediente o el titular, el informe no declara nada: el 5.2.f prohibe la
+                       marca en documentos que no identifiquen al titular. *@
+                    <div class="settings-section">
+                        <h3 class="settings-section-title"><i class="bi bi-patch-check"></i> Acreditación ENAC</h3>
+
+                        <div class="form-field">
+                            <label class="field-label">Nº de expediente</label>
+                            <input type="text" class="field-input" @bind="enacNumber" placeholder="Ej: 1234/LE5678" />
+                            <small class="enac-hint">Tal y como figura en el certificado de acreditación.</small>
+                        </div>
+                        <div class="form-field">
+                            <label class="field-label">Titular de la acreditación</label>
+                            <input type="text" class="field-input" @bind="enacHolder" placeholder="Nombre literal del certificado" />
+                            <small class="enac-hint">
+                                Debe coincidir <strong>exactamente</strong> con el certificado. Puede no ser
+                                igual que la línea 1 de la cabecera.
+                            </small>
+                        </div>
+                        <div class="form-field">
+                            <label class="field-label">
+                                <input type="checkbox" @bind="enacSuspended" />
+                                Acreditación suspendida
+                            </label>
+                            <small class="enac-hint">
+                                Retira la referencia e imprime la advertencia que exige ENAC. Márquelo durante
+                                cualquier suspensión, voluntaria o no.
+                            </small>
+                        </div>
+
+                        <div class="enac-preview">
+                            <div class="enac-preview-label"><i class="bi bi-eye"></i> Lo que saldrá al pie de la primera página</div>
+                            @if (EnacConfigurada && enacSuspended)
+                            {
+                                <div class="enac-preview-text">@Acreditacion.LeyendaSuspension</div>
+                            }
+                            else if (EnacConfigurada)
+                            {
+                                <div class="enac-preview-text">Informe emitido por: @enacHolder.Trim()</div>
+                                <div class="enac-preview-text">@Acreditacion.Frase(enacNumber)</div>
+                                <div class="enac-preview-note">
+                                    Si algún tubo del estudio no está acreditado se añade
+                                    «@Acreditacion.LeyendaNoAmparadas» y se marcan con
+                                    «@Acreditacion.Simbolo» esos tubos y la conclusión.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="enac-preview-empty">
+                                    <i class="bi bi-dash-circle"></i>
+                                    Nada. Falta el nº de expediente o el titular, así que el informe sale sin
+                                    referencia a ENAC.
+                                </div>
+                            }
+                        </div>
+
+                        @if (EnacConfigurada && tubosAcreditados == 0)
+                        {
+                            <div class="enac-warn">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <div>
+                                    <strong>Ningún tubo está marcado como acreditado.</strong>
+                                    Mientras siga así, ningún informe llevará la referencia a ENAC. Marque los
+                                    tubos acreditados en <a href="/panels">Paneles</a>, uno a uno.
+                                </div>
+                            </div>
+                        }
+                        else if (EnacConfigurada && tubosDiscrepantes > 0)
+                        {
+                            <div class="enac-warn">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <div>
+                                    <strong>@tubosDiscrepantes tubo(s) con la nota y el interruptor en desacuerdo.</strong>
+                                    La nota menciona la acreditación pero el interruptor «Acreditado» está apagado,
+                                    o al revés. Revíselos: lo que declara el informe es el interruptor, no la nota.
+                                </div>
+                            </div>
+                        }
+                    </div>
                 </div>
 
                 <!-- Preview Panel -->
@@ -1766,6 +1848,29 @@
     .settings-divider { height: 1px; background: #f1f5f9; margin: 20px 0; }
     .header-settings-panel .form-field { margin-bottom: 12px; }
 
+    /* Acreditacion ENAC. Colores explicitos y contraste comprobado sobre el fondo claro:
+       el texto gris claro sobre blanco ya dio problemas de legibilidad en los modales de
+       usuarios (v4.10). */
+    .enac-hint { display: block; margin-top: 4px; font-size: 11.5px; color: #475569; line-height: 1.45; }
+    .enac-preview {
+        margin-top: 16px; padding: 12px 14px; border: 1px solid #e2e8f0;
+        border-left: 3px solid #3b82f6; border-radius: 4px; background: #f8fafc;
+    }
+    .enac-preview-label {
+        font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase;
+        color: #475569; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .enac-preview-text { font-size: 12.5px; color: #0f172a; line-height: 1.5; }
+    .enac-preview-note { margin-top: 8px; font-size: 11.5px; color: #475569; line-height: 1.45; }
+    .enac-preview-empty { font-size: 12.5px; color: #64748b; display: flex; align-items: center; gap: 7px; }
+    .enac-warn {
+        margin-top: 12px; padding: 10px 12px; border: 1px solid #fcd34d; border-radius: 4px;
+        background: #fffbeb; color: #78350f; font-size: 12px; line-height: 1.5;
+        display: flex; gap: 9px; align-items: flex-start;
+    }
+    .enac-warn i { color: #d97706; margin-top: 1px; }
+    .enac-warn a { color: #78350f; font-weight: 600; }
+
     .header-preview-panel {
         background: #f8fafc;
         border: 1px solid #e2e8f0;
@@ -1928,6 +2033,43 @@
     private string headerLine1 = "";
     private string headerLine2 = "";
 
+    // Acreditacion ENAC (v4.12)
+    private string enacNumber = "";
+    private string enacHolder = "";
+    private bool enacSuspended;
+    private int tubosAcreditados;
+    private int tubosDiscrepantes;
+
+    private bool EnacConfigurada =>
+        !string.IsNullOrWhiteSpace(enacNumber) && !string.IsNullOrWhiteSpace(enacHolder);
+
+    /// <summary>
+    /// Cuantos tubos vigentes estan marcados como acreditados y cuantos tienen la nota y el
+    /// interruptor en desacuerdo.
+    ///
+    /// El aviso de desacuerdo existe porque hasta la v4.12 el alcance se declaraba escribiendolo
+    /// en la nota. Al pasar a un interruptor, esas notas quedan como comentario y pueden decir
+    /// "Acreditado" sobre un tubo cuyo interruptor nadie ha encendido --o al reves--. No se
+    /// deduce nada del texto: solo se avisa para que una persona lo mire.
+    /// </summary>
+    private async Task ContarTubosAcreditadosAsync()
+    {
+        var tubos = await PanelCatalogService.GetAccreditationOverviewAsync();
+        tubosAcreditados = tubos.Count(t => t.Acreditado);
+        tubosDiscrepantes = tubos.Count(t => t.Acreditado != MencionaAcreditacion(t.Nota));
+    }
+
+    /// <summary>La nota afirma que el tubo esta acreditado. Solo para avisar de un desacuerdo,
+    /// nunca para decidir: "fuera del alcance" tambien contiene "acredita".</summary>
+    private static bool MencionaAcreditacion(string? nota)
+    {
+        if (string.IsNullOrWhiteSpace(nota)) return false;
+        var n = nota.ToLowerInvariant();
+        var niega = n.Contains("no acredit") || n.Contains("fuera del alcance")
+                    || n.Contains("no incluid") || n.Contains("no amparad");
+        return !niega && n.Contains("acredit");
+    }
+
     // Signatures
     private string facultativosText = "";
 
@@ -1973,6 +2115,12 @@
         if (int.TryParse(widthStr, out int w)) logoWidth = w;
         headerLine1 = await MasterService.GetSettingAsync("Header:Line1") ?? "";
         headerLine2 = await MasterService.GetSettingAsync("Header:Line2") ?? "";
+
+        enacNumber = await MasterService.GetSettingAsync(DocumentService.EnacNumberKey) ?? "";
+        enacHolder = await MasterService.GetSettingAsync(DocumentService.EnacHolderKey) ?? "";
+        enacSuspended = string.Equals(await MasterService.GetSettingAsync(DocumentService.EnacSuspendedKey),
+                                      "true", StringComparison.OrdinalIgnoreCase);
+        await ContarTubosAcreditadosAsync();
     }
 
     // --- Citómetros y software (ISO 15189) ---
@@ -2409,6 +2557,9 @@
             await MasterService.SaveSettingAsync("Header:LogoWidth", logoWidth.ToString(), "Ancho del Logo");
             await MasterService.SaveSettingAsync("Header:Line1", headerLine1, "Cabecera Línea 1");
             await MasterService.SaveSettingAsync("Header:Line2", headerLine2, "Cabecera Línea 2");
+            await MasterService.SaveSettingAsync(DocumentService.EnacNumberKey, enacNumber.Trim(), "ENAC: numero de expediente");
+            await MasterService.SaveSettingAsync(DocumentService.EnacHolderKey, enacHolder.Trim(), "ENAC: titular de la acreditacion");
+            await MasterService.SaveSettingAsync(DocumentService.EnacSuspendedKey, enacSuspended ? "true" : "false", "ENAC: acreditacion suspendida");
             Avisar("Configuración de cabecera guardada con éxito.");
         }
         catch (Exception ex)

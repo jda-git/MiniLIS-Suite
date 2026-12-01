@@ -1,4 +1,4 @@
-@page "/paneles/versiones"
+﻿@page "/paneles/versiones"
 @page "/paneles/versiones/{PanelId:int}"
 @using MiniLIS.Application.Interfaces
 @using MiniLIS.Domain.Entities
@@ -219,7 +219,8 @@
                                         <th>Combinación (resumen)</th>
                                         <th style="width:150px">Fórmula (QMS)</th>
                                         <th style="width:90px">Revisión</th>
-                                        <th>Notas (p. ej. alcance de acreditación)</th>
+                                        <th>Notas (comentario libre)</th>
+                                        <th style="width:95px" title="Dentro del alcance acreditado por ENAC. Es lo que decide qué declara el informe; la nota de al lado es solo un comentario.">Acreditado</th>
                                         <th style="width:70px">Opcional</th>
                                         <th style="width:40px"></th>
                                     </tr>
@@ -235,6 +236,7 @@
                                             <td><input class="form-control form-control-sm" @bind="t.FormulaCode" /></td>
                                             <td><input class="form-control form-control-sm" @bind="t.FormulaRevision" /></td>
                                             <td><input class="form-control form-control-sm" @bind="t.Notes" /></td>
+                                            <td class="text-center"><input type="checkbox" class="form-check-input" @bind="t.IsAccredited" /></td>
                                             <td class="text-center"><input type="checkbox" class="form-check-input" @bind="t.IsOptional" /></td>
                                             <td><button class="btn btn-link text-danger btn-sm p-0" title="Quitar tubo" @onclick="() => draft.Tubes.Remove(t)"><i class="bi bi-trash"></i></button></td>
                                         </tr>
@@ -268,7 +270,7 @@
                                 <dt class="col-sm-3">Vigencia</dt><dd class="col-sm-9">@Vigencia(selected)@(selected.RetirementReason != null ? $" · {selected.RetirementReason}" : "")</dd>
                             </dl>
                             <table class="table table-sm pv-tubes">
-                                <thead><tr><th>Nº</th><th>Combinación (resumen)</th><th>Fórmula</th><th>Revisión</th><th>Notas</th><th>Opcional</th></tr></thead>
+                                <thead><tr><th>Nº</th><th>Combinación (resumen)</th><th>Fórmula</th><th>Revisión</th><th>Notas</th><th>Acreditado</th><th>Opcional</th></tr></thead>
                                 <tbody>
                                     @foreach (var t in selected.Tubes.OrderBy(t => t.TubeNumber))
                                     {
@@ -278,6 +280,7 @@
                                             <td>@Or(t.FormulaCode)</td>
                                             <td>@Or(t.FormulaRevision)</td>
                                             <td>@Or(t.Notes)</td>
+                                            <td>@(t.IsAccredited ? "Sí" : "No")</td>
                                             <td>@(t.IsOptional ? "Sí" : "No")</td>
                                         </tr>
                                     }
@@ -485,7 +488,7 @@
             ExternalVersion = v.ExternalVersion,
             Tubes = v.Tubes.OrderBy(t => t.TubeNumber).Select(t => new PanelTubeInput
             {
-                MarkerList = t.MarkerList, Notes = t.Notes, IsOptional = t.IsOptional,
+                MarkerList = t.MarkerList, Notes = t.Notes, IsOptional = t.IsOptional, IsAccredited = t.IsAccredited,
                 FormulaCode = t.FormulaCode, FormulaRevision = t.FormulaRevision
             }).ToList()
         };
