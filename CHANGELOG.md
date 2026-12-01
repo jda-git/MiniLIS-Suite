@@ -30,6 +30,17 @@ entre despliegues de una misma versión.
 
 ---
 
+## v4.12.1
+
+Versión **PARCHE**: la acreditación pasa a tener pestaña propia en Configuración.
+
+En la v4.12.0 el apartado quedó dentro de **Cabecera Informe**, debajo del logotipo y de las
+líneas de cabecera. Estaba en el sitio equivocado por dos razones: esto se imprime al **pie** del
+informe, no en la cabecera, y además no se encontraba.
+
+Ahora es una pestaña propia, **Acreditación**, con su propio botón de guardado. No cambia nada
+de lo que se imprime.
+
 ## v4.12.0
 
 Versión **MENOR**: el informe declara la acreditación de ENAC conforme a **CEA-ENAC-01 Rev. 32**.

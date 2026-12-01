@@ -69,6 +69,9 @@
         <button class="config-tab @(activeTab == "header" ? "active" : "")" @onclick='() => SetTab("header")'>
             <i class="bi bi-image"></i> Cabecera Informe
         </button>
+        <button class="config-tab @(activeTab == "acreditacion" ? "active" : "")" @onclick='() => SetTab("acreditacion")'>
+            <i class="bi bi-patch-check"></i> Acreditación
+        </button>
         <button class="config-tab @(activeTab == "signatures" ? "active" : "")" @onclick='() => SetTab("signatures")'>
             <i class="bi bi-pen"></i> Firmas
         </button>
@@ -1296,11 +1299,62 @@
                         </div>
                     </div>
 
-                    <div class="settings-divider"></div>
+                </div>
 
-                    @* Acreditacion ENAC (CEA-ENAC-01 Rev. 32). Mientras falte el numero de
-                       expediente o el titular, el informe no declara nada: el 5.2.f prohibe la
-                       marca en documentos que no identifiquen al titular. *@
+                <!-- Preview Panel -->
+                <div class="header-preview-panel">
+                    <div class="preview-label"><i class="bi bi-eye"></i> Previsualización</div>
+                    <div class="preview-page-container">
+                        <div class="preview-page" style="text-align: @(logoAlignment.ToLower())">
+                            @if (!string.IsNullOrEmpty(logoBase64))
+                            {
+                                <div class="preview-logo-wrap">
+                                    <img src="data:image/png;base64,@logoBase64" style="width: @(logoWidth)px; height: auto;" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="preview-logo-placeholder">
+                                    <i class="bi bi-image"></i>
+                                    <span>Sin Logotipo</span>
+                                </div>
+                            }
+                            <div class="preview-text-lines">
+                                <div class="preview-line1">@(string.IsNullOrEmpty(headerLine1) ? "NOMBRE DEL CENTRO" : headerLine1)</div>
+                                <div class="preview-line2">@(string.IsNullOrEmpty(headerLine2) ? "DIRECCIÓN Y CONTACTO" : headerLine2)</div>
+                            </div>
+                            <div class="preview-separator"></div>
+                            <div class="preview-patient-area">
+                                <span class="preview-field"><strong>NOMBRE:</strong> EJEMPLO, PACIENTE</span>
+                                <span class="preview-field"><strong>NHC:</strong> 000000</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @* ════════ TAB: ACREDITACIÓN ════════ *@
+        @* Pestaña propia y no dentro de «Cabecera Informe»: esto se imprime al PIE del
+           informe, no en la cabecera, y mezclarlo con el logotipo lo volvía imposible de
+           encontrar. *@
+        else if (activeTab == "acreditacion")
+        {
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">Acreditación ENAC</h2>
+                    <p class="section-subtitle">
+                        Referencia a la condición de acreditado que se imprime al pie de la primera
+                        página del informe, según CEA-ENAC-01
+                    </p>
+                </div>
+                <button class="btn-config btn-config-primary" @onclick="SaveEnacConfig">
+                    <i class="bi bi-save"></i> Guardar Acreditación
+                </button>
+            </div>
+
+            <div class="header-layout">
+                <div class="header-settings-panel">
                     <div class="settings-section">
                         <h3 class="settings-section-title"><i class="bi bi-patch-check"></i> Acreditación ENAC</h3>
 
@@ -1376,37 +1430,6 @@
                                 </div>
                             </div>
                         }
-                    </div>
-                </div>
-
-                <!-- Preview Panel -->
-                <div class="header-preview-panel">
-                    <div class="preview-label"><i class="bi bi-eye"></i> Previsualización</div>
-                    <div class="preview-page-container">
-                        <div class="preview-page" style="text-align: @(logoAlignment.ToLower())">
-                            @if (!string.IsNullOrEmpty(logoBase64))
-                            {
-                                <div class="preview-logo-wrap">
-                                    <img src="data:image/png;base64,@logoBase64" style="width: @(logoWidth)px; height: auto;" />
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="preview-logo-placeholder">
-                                    <i class="bi bi-image"></i>
-                                    <span>Sin Logotipo</span>
-                                </div>
-                            }
-                            <div class="preview-text-lines">
-                                <div class="preview-line1">@(string.IsNullOrEmpty(headerLine1) ? "NOMBRE DEL CENTRO" : headerLine1)</div>
-                                <div class="preview-line2">@(string.IsNullOrEmpty(headerLine2) ? "DIRECCIÓN Y CONTACTO" : headerLine2)</div>
-                            </div>
-                            <div class="preview-separator"></div>
-                            <div class="preview-patient-area">
-                                <span class="preview-field"><strong>NOMBRE:</strong> EJEMPLO, PACIENTE</span>
-                                <span class="preview-field"><strong>NHC:</strong> 000000</span>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -2557,10 +2580,25 @@
             await MasterService.SaveSettingAsync("Header:LogoWidth", logoWidth.ToString(), "Ancho del Logo");
             await MasterService.SaveSettingAsync("Header:Line1", headerLine1, "Cabecera Línea 1");
             await MasterService.SaveSettingAsync("Header:Line2", headerLine2, "Cabecera Línea 2");
+            Avisar("Configuración de cabecera guardada con éxito.");
+        }
+        catch (Exception ex)
+        {
+            AvisarError("Error al guardar: " + ex.Message);
+        }
+    }
+
+    private async Task SaveEnacConfig()
+    {
+        try
+        {
             await MasterService.SaveSettingAsync(DocumentService.EnacNumberKey, enacNumber.Trim(), "ENAC: numero de expediente");
             await MasterService.SaveSettingAsync(DocumentService.EnacHolderKey, enacHolder.Trim(), "ENAC: titular de la acreditacion");
             await MasterService.SaveSettingAsync(DocumentService.EnacSuspendedKey, enacSuspended ? "true" : "false", "ENAC: acreditacion suspendida");
-            Avisar("Configuración de cabecera guardada con éxito.");
+            // El recuento se rehace: el aviso de "ningun tubo acreditado" solo aparece una vez
+            // hay expediente, asi que al guardarlo por primera vez tiene que salir ya.
+            await ContarTubosAcreditadosAsync();
+            Avisar("Configuración de acreditación guardada con éxito.");
         }
         catch (Exception ex)
         {
